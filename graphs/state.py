@@ -6,12 +6,14 @@ class PricingState(TypedDict, total=False):
     product_name: str
     cost_price: float
     competitor_urls: List[str]
+    pricing_strategy: str  # competitive, cost_plus, penetration, premium, time_decay
     
     # Scraper Agent Output
     competitor_prices: List[float]
     price_confidence: float  # 0-1 confidence score
     anomalies_detected: List[str]  # outliers, missing data, etc.
     scraper_remarks: str
+    scraper_errors: List[str]  # per-URL error details
     
     # Pricing Agent Output
     suggested_price: float

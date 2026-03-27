@@ -28,7 +28,7 @@ class PricingConfig:
             "scheduler": {
                 "enabled": True,
                 "interval_days": 2,
-                "run_on_startup": True,
+                "run_on_startup": False,
                 "startup_delay_seconds": 10
             },
             "pricing_rules": {
@@ -38,29 +38,7 @@ class PricingConfig:
                 "risk_threshold_approve": 0.6,
                 "risk_threshold_escalate": 0.8
             },
-            "monitored_products": [
-                {
-                    "product_id": 1,
-                    "product_name": "Premium Wireless Headphones",
-                    "cost_price": 5000.0,
-                    "competitor_urls": [
-                        "https://amazon.in/product/headphones-1",
-                        "https://flipkart.com/product/headphones-2",
-                        "https://myntra.com/product/headphones-3"
-                    ],
-                    "enabled": True
-                },
-                {
-                    "product_id": 2,
-                    "product_name": "Smartphone Case",
-                    "cost_price": 200.0,
-                    "competitor_urls": [
-                        "https://amazon.in/product/case-1",
-                        "https://flipkart.com/product/case-2"
-                    ],
-                    "enabled": False
-                }
-            ],
+            "monitored_products": [],
             "api": {
                 "host": "0.0.0.0",
                 "port": 8000,
@@ -86,6 +64,11 @@ class PricingConfig:
     def add_product(self, product: Dict[str, Any]) -> bool:
         """Add a new product to monitoring"""
         if "product_id" not in product:
+            return False
+        
+        # Check for duplicate product ID
+        existing_ids = [p.get("product_id") for p in self.config.get("monitored_products", [])]
+        if product["product_id"] in existing_ids:
             return False
         
         self.config["monitored_products"].append(product)

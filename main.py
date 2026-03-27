@@ -8,6 +8,7 @@ Includes:
 """
 import asyncio
 import logging
+import threading
 from contextlib import asynccontextmanager
 from typing import List, Dict, Any
 from datetime import datetime, timedelta
@@ -16,7 +17,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from graphs.graph import run_pricing_workflow
+from graphs.graph import run_pricing_workflow_async
 from database import PricingDatabase
 from config_manager import PricingConfig
 
@@ -80,6 +81,34 @@ class PricingHistory(BaseModel):
 # SCHEDULER TASKS
 # ============================================================================
 
+def run_async_in_new_loop(coro):
+    """
+    Safely run async code from a sync context by creating a new thread with its own event loop.
+    This avoids "asyncio.run() cannot be called from a running event loop" errors.
+    """
+    result = []
+    exception = []
+    
+    def thread_target():
+        try:
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            res = loop.run_until_complete(coro)
+            result.append(res)
+        except Exception as e:
+            exception.append(e)
+        finally:
+            loop.close()
+    
+    thread = threading.Thread(target=thread_target)
+    thread.start()
+    thread.join()
+    
+    if exception:
+        raise exception[0]
+    return result[0] if result else None
+
+
 def run_pricing_check():
     """Background task: Run pricing check for monitored products"""
     logger.info("\n" + "#"*80)
@@ -100,10 +129,12 @@ def run_pricing_check():
         try:
             state = {
                 **product,
+                "pricing_strategy": product.get("pricing_strategy", "competitive"),
                 "competitor_prices": [],
                 "price_confidence": 0.0,
                 "anomalies_detected": [],
                 "scraper_remarks": "",
+                "scraper_errors": [],
                 "suggested_price": 0.0,
                 "pricing_rationale": "",
                 "constraints_applied": [],
@@ -115,7 +146,8 @@ def run_pricing_check():
                 "status": "",
             }
             
-            result = run_pricing_workflow(state)
+            # Run async workflow safely from sync context using a new thread
+            result = run_async_in_new_loop(run_pricing_workflow_async(state))
             db.save_pricing_decision(result)
             
             logger.info(f"✅ Completed pricing check for {product['product_name']}")
@@ -199,7 +231,7 @@ async def health_check() -> Dict[str, str]:
     return {
         "status": "healthy",
         "timestamp": datetime.now().isoformat(),
-        "scheduler_running": scheduler.running
+        "scheduler_running": "true" if scheduler.running else "false"
     }
 
 
@@ -216,10 +248,12 @@ async def calculate_pricing(request: PricingRequest) -> PricingResponse:
         "product_name": request.product_name,
         "cost_price": request.cost_price,
         "competitor_urls": request.competitor_urls,
+        "pricing_strategy": "competitive",
         "competitor_prices": [],
         "price_confidence": 0.0,
         "anomalies_detected": [],
         "scraper_remarks": "",
+        "scraper_errors": [],
         "suggested_price": 0.0,
         "pricing_rationale": "",
         "constraints_applied": [],
@@ -232,7 +266,8 @@ async def calculate_pricing(request: PricingRequest) -> PricingResponse:
     }
     
     try:
-        result = run_pricing_workflow(state)
+        # Use async version directly in async endpoint
+        result = await run_pricing_workflow_async(state)
         db.save_pricing_decision(result)
         
         return PricingResponse(

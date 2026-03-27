@@ -1,0 +1,49 @@
+{
+  "scheduler": {
+    "enabled": true,
+    "interval_days": 2,
+    "run_on_startup": true,
+    "startup_delay_seconds": 10
+  },
+  "pricing_rules": {
+    "min_margin_percent": 5,
+    "max_margin_percent": 100,
+    "competitor_undercut_percent": 5,
+    "risk_threshold_approve": 0.6,
+    "risk_threshold_escalate": 0.8
+  },
+  "monitored_products": [
+    {
+      "product_id": 1,
+      "product_name": "Xeno F56",
+      "cost_price": 70500.0,
+      "pricing_strategy": "competitive",
+      "competitor_urls": [
+        "https://www.amazon.in/s?k=iphone+17",
+        "https://www.flipkart.com/apple-iphone-17-black-256-gb/p/itm6eb39da622cdd?pid=MOBHFN6YN2HXB5HE&lid=LSTMOBHFN6YN2HXB5HER9QXGU&marketplace=FLIPKART&q=iphone+17&store=tyy%2F4io&spotlightTagId=default_BestsellerId_tyy%2F4io&srno=s_1_4&otracker=AS_Query_OrganicAutoSuggest_3_9_na_na_ps&otracker1=AS_Query_OrganicAutoSuggest_3_9_na_na_ps&fm=search-autosuggest&iid=7561927c-15e4-40c3-b1be-dc6b2cd758b7.MOBHFN6YN2HXB5HE.SEARCH&ppt=sp&ppn=sp&ssid=bdlpw3qusw0000001772043905372&qH=c9eeb2d6cc488f0b&ov_redirect=true"
+      ],
+      "enabled": true
+    },
+    {
+      "product_id": 2,
+      "product_name": "Xeno F16",
+      "cost_price": 100000.0,
+      "pricing_strategy": "competitive",
+      "competitor_urls": [
+        "https://www.amazon.in/iPhone-17-Pro-Max-Promotion/dp/B0FQFPHB1W/ref=sr_1_3?sr=8-3",
+        "https://www.flipkart.com/apple-iphone-17-black-256-gb/p/itm6eb39da622cdd?pid=MOBHFN6YN2HXB5HE&lid=LSTMOBHFN6YN2HXB5HER9QXGU&marketplace=FLIPKART&q=iphone+17&store=tyy%2F4io&spotlightTagId=default_BestsellerId_tyy%2F4io&srno=s_1_4&otracker=AS_Query_OrganicAutoSuggest_3_9_na_na_ps&otracker1=AS_Query_OrganicAutoSuggest_3_9_na_na_ps&fm=search-autosuggest&iid=7561927c-15e4-40c3-b1be-dc6b2cd758b7.MOBHFN6YN2HXB5HE.SEARCH&ppt=sp&ppn=sp&ssid=bdlpw3qusw0000001772043905372&qH=c9eeb2d6cc488f0b&ov_redirect=true"
+      ],
+      "enabled": true
+    }
+  ],
+  "api": {
+    "host": "0.0.0.0",
+    "port": 8000,
+    "log_level": "INFO"
+  },
+  "database": {
+    "file": "pricing_history.db",
+    "backup_enabled": true,
+    "backup_days": 7
+  }
+}
