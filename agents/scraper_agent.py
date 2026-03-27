@@ -1,0 +1,57 @@
+"""
+Scraper Agent: Gathers data, validates it, assigns confidence score.
+Detects anomalies like outliers or missing data.
+"""
+from statistics import mean, stdev
+from scraper import get_competitor_prices_async
+from graphs.state import PricingState
+
+
+async def scraper_agent(state: PricingState):
+    """
+    Gathers data, validates it, assigns confidence score.
+    Detects anomalies like outliers or missing data.
+    """
+    urls = state.get("competitor_urls", [])
+    
+    if not urls:
+        state["competitor_prices"] = []
+        state["price_confidence"] = 0.0
+        state["anomalies_detected"] = ["No competitor URLs provided"]
+        state["scraper_remarks"] = "CRITICAL: No data sources available"
+        return state
+    
+    # Scrape prices
+    prices = await get_competitor_prices_async(urls)
+    state["competitor_prices"] = prices
+    
+    # Calculate confidence and detect anomalies
+    anomalies = []
+    confidence = 1.0
+    
+    if not prices:
+        anomalies.append("No prices scraped successfully")
+        confidence = 0.0
+    elif len(prices) < len(urls):
+        anomalies.append(f"Only {len(prices)}/{len(urls)} URLs scraped successfully")
+        confidence *= 0.7
+    
+    # Detect outliers using standard deviation
+    if len(prices) >= 3:
+        avg = mean(prices)
+        std = stdev(prices)
+        outliers = [p for p in prices if abs(p - avg) > 2 * std]
+        if outliers:
+            anomalies.append(f"Outliers detected: {outliers}")
+            confidence *= 0.85
+    
+    # Penalize if too few data points
+    if len(prices) < 2:
+        anomalies.append("Insufficient pricing data (< 2 sources)")
+        confidence *= 0.5
+    
+    state["price_confidence"] = max(0.0, confidence)
+    state["anomalies_detected"] = anomalies
+    state["scraper_remarks"] = f"Collected {len(prices)} prices with {confidence:.1%} confidence"
+    
+    return state

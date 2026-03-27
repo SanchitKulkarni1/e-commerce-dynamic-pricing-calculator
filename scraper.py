@@ -168,27 +168,21 @@ class EcommerceScraper:
                 await page.close()
     
     async def scrape_competitors(self, competitor_urls: List[str]) -> List[Dict]:
-        """Scrape multiple competitor URLs and aggregate data"""
-        results = []
+        """Scrape multiple competitor URLs concurrently with retry logic"""
+        tasks = []
         
         for url in competitor_urls:
-            try:
-                if "amazon" in url:
-                    data = await self.scrape_amazon(url)
-                elif "flipkart" in url:
-                    data = await self.scrape_flipkart(url)
-                elif "myntra" in url:
-                    data = await self.scrape_myntra(url)
-                else:
-                    logger.warning(f"Unknown platform for URL: {url}")
-                    continue
-                
-                if data:
-                    results.append(data)
-            except Exception as e:
-                logger.error(f"Error processing URL {url}: {e}")
+            if "amazon" in url:
+                tasks.append(safe_scrape(self.scrape_amazon, url))
+            elif "flipkart" in url:
+                tasks.append(safe_scrape(self.scrape_flipkart, url))
+            elif "myntra" in url:
+                tasks.append(safe_scrape(self.scrape_myntra, url))
+            else:
+                logger.warning(f"Unknown platform for URL: {url}")
         
-        return results
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        return [r for r in results if isinstance(r, dict)]
     
     # Amazon extraction methods
     def _extract_amazon_price(self, soup: BeautifulSoup) -> float:
@@ -323,18 +317,40 @@ class EcommerceScraper:
         return False
 
 
-# Helper function to extract just prices for the scrape_node
+# Retry wrapper for robust scraping
+async def safe_scrape(func, url: str, retries: int = 3) -> Optional[Dict]:
+    """Wrap scraping functions with retry logic and validation"""
+    for attempt in range(retries):
+        try:
+            result = await func(url)
+            if result and result.get("price"):
+                return result
+        except Exception as e:
+            logger.debug(f"Attempt {attempt + 1}/{retries} failed for {url}: {e}")
+        
+        if attempt < retries - 1:
+            await asyncio.sleep(2)
+    
+    return None
+
+
+# Price validation helper
+def validate_prices(prices: List[float]) -> List[float]:
+    """Validate prices against sanity checks"""
+    clean = []
+    for p in prices:
+        if p and 100 < p < 100000:  # Basic sanity check for Indian e-commerce
+            clean.append(p)
+    return clean
+
+
+# Helper function to extract prices from competitor URLs
 async def get_competitor_prices_async(competitor_urls: List[str]) -> List[float]:
-    """Async helper to extract prices from competitor URLs"""
+    """Async helper to extract and validate prices from competitor URLs (use in nodes.py)"""
     scraper = EcommerceScraper()
     try:
         results = await scraper.scrape_competitors(competitor_urls)
         prices = [item["price"] for item in results if item and item.get("price")]
-        return prices
+        return validate_prices(prices)
     finally:
         await scraper.close()
-
-
-def get_competitor_prices(competitor_urls: List[str]) -> List[float]:
-    """Sync wrapper for extracting prices from competitor URLs (use in nodes.py)"""
-    return asyncio.run(get_competitor_prices_async(competitor_urls))

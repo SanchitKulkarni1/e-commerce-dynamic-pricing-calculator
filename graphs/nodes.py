@@ -1,82 +1,69 @@
-import google as genai
+"""
+Nodes that orchestrate the multi-agent pricing workflow.
+Each agent's logic is imported from its own module for modularity.
+"""
 from .state import PricingState
+from agents import scraper_agent as scraper_logic
+from agents import pricing_agent as pricing_logic
+from agents import auditor_agent as auditor_logic
 
-# Configure Google GenAI
-genai.configure(api_key="your-api-key-here")  # Set GOOGLE_API_KEY env variable
-model = genai.GenerativeModel("gemini-pro")
 
-# scape information
-def scrape_node(state: PricingState):
-    # fetch competitor prices
-    prices = [2500, 2700, 2300]  # replace with scraper
-    
-    state["competitor_prices"] = prices
-    return state
-
-# validate info
-def validate_node(state: PricingState):
-    prices = state["competitor_prices"]
-    
-    if not prices:
-        state["status"] = "FAILED"
-        return state
-    
-    # remove outliers
-    state["competitor_prices"] = [
-        p for p in prices if p > 0
-    ]
-    
-    return state
-
-# pricing engine
-def pricing_node(state: PricingState):
-    cost = state["cost_price"]
-    comp_prices = state["competitor_prices"]
-    
-    base = cost * 1.2
-    comp = min(comp_prices)
-    
-    suggested = min(base, comp)
-    
-    state["suggested_price"] = suggested
-    return state
-
-# AI Decision
-
-def ai_node(state: PricingState):
-    prompt = f"""
-    Product: {state['product_name']}
-    Cost: {state['cost_price']}
-    Competitors: {state['competitor_prices']}
-    Suggested Price: {state['suggested_price']}
-    
-    Decide:
-    - APPROVE or REJECT
-    - Reason
+# ============================================================================
+# NODE 1: SCRAPER NODE
+# ============================================================================
+async def scraper_node(state: PricingState):
     """
-    
-    response = model.generate_content(prompt)
-    
-    # naive parsing (improve later)
-    state["ai_decision"] = "APPROVE" if "APPROVE" in response.text else "REJECT"
-    state["reason"] = response.text
-    
-    return state
+    Wrapper for Scraper Agent.
+    Gathers data, validates it, assigns confidence score.
+    See: agents/scraper_agent.py
+    """
+    return await scraper_logic(state)
 
-# decision nodedef
-def decision_node(state: PricingState):
-    if state["ai_decision"] == "APPROVE":
-        state["status"] = "APPROVED"
-    else:
-        state["status"] = "ESCALATED"
-    
-    return state
 
-# apply price node
+# ============================================================================
+# NODE 2: PRICING NODE
+# ============================================================================
+def pricing_node(state: PricingState):
+    """
+    Wrapper for Pricing Agent.
+    Applies pricing logic, considers constraints, suggests optimal price.
+    See: agents/pricing_agent.py
+    """
+    return pricing_logic(state)
+
+
+# ============================================================================
+# NODE 3: AUDITOR NODE
+# ============================================================================
+async def auditor_node(state: PricingState):
+    """
+    Wrapper for Auditor Agent (MOST IMPORTANT).
+    Checks anomalies, risk, and confidence.
+    Makes FINAL decision: APPROVE / REJECT / ESCALATE
+    See: agents/auditor_agent.py
+    """
+    return await auditor_logic(state)
+
+
+# ============================================================================
+# NODE 4: FINAL OUTPUT NODE
+# ============================================================================
 def apply_price_node(state: PricingState):
-    if state["status"] == "APPROVED":
-        state["final_price"] = state["suggested_price"]
-    else:
-        state["final_price"] = state["cost_price"]  # fallback
+    """
+    Apply auditor's decision to finalize price.
+    """
+    decision = state.get("auditor_decision", "ESCALATE")
+    suggested = state.get("suggested_price", state.get("cost_price", 0))
+    cost = state.get("cost_price", 0)
+    
+    if decision == "APPROVE":
+        state["final_price"] = suggested
+        state["status"] = "APPROVED"
+    elif decision == "REJECT":
+        state["final_price"] = cost  # Fallback to cost
+        state["status"] = "FAILED"
+    else:  # ESCALATE
+        state["final_price"] = suggested  # Propose but flag for review
+        state["status"] = "ESCALATED"
     
     return state
