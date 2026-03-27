@@ -1,0 +1,43 @@
+# Requirements for E-Commerce Dynamic Pricing Calculator
+
+# Core
+python-dotenv==1.0.0
+pydantic==2.5.0
+
+# Web Scraping
+playwright==1.40.0
+beautifulsoup4==4.12.2
+
+# Async & Concurrency
+asyncio-contextmanager
+
+# LLM
+google-genai
+
+# API & Web
+fastapi==0.104.1
+uvicorn==0.24.0
+httpx==0.25.1
+requests==2.31.0
+
+# Scheduling
+APScheduler==3.10.4
+
+# Dashboard
+streamlit==1.28.1
+plotly==5.18.0
+pandas==2.1.3
+
+# Database (optional - included in Python)
+# sqlite3 is built-in
+
+# Langgraph
+langgraph
+langchain
+langchain-core
+
+# Development (optional)
+pytest==7.4.3
+pytest-asyncio==0.21.1
+black==23.12.0
+flake8==6.1.0
