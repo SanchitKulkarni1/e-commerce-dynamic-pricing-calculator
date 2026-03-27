@@ -3,8 +3,11 @@ Auditor Agent: MOST IMPORTANT
 Checks for anomalies, risk, and confidence.
 Makes FINAL decision: APPROVE / REJECT / ESCALATE
 """
+import logging
 import google as genai
 from graphs.state import PricingState
+
+logger = logging.getLogger(__name__)
 
 # Configure Google GenAI
 genai.configure(api_key="your-api-key-here")
@@ -99,5 +102,21 @@ async def auditor_agent(state: PricingState):
     state["auditor_reasoning"] = llm_output
     state["risk_score"] = risk_score
     state["risk_factors"] = risk_factors
+    
+    # Logging
+    logger.info("\n" + "="*80)
+    logger.info("PHASE 3: AUDITOR AGENT (CRITICAL DECISION)")
+    logger.info("="*80)
+    logger.info(f"Product: {state.get('product_name', 'Unknown')}")
+    logger.info(f"Cost: ₹{cost:.2f} | Suggested: ₹{suggested:.2f} | Margin: {margin_pct:.1f}%")
+    logger.info(f"Data Confidence: {confidence:.1%}")
+    logger.info(f"Risk Score: {risk_score:.2f}/1.0")
+    if risk_factors:
+        logger.warning("Risk Factors:")
+        for factor in risk_factors:
+            logger.warning(f"  ⚠️  {factor}")
+    logger.info(f"Decision: {decision}")
+    logger.info(f"Reasoning:\n{llm_output}")
+    logger.info("="*80 + "\n")
     
     return state

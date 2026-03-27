@@ -1,7 +1,11 @@
 from langgraph.graph import StateGraph
+import logging
+from typing import Dict, Any
 
 from graphs.nodes import scraper_node, pricing_node, auditor_node, apply_price_node
 from graphs.state import PricingState
+
+logger = logging.getLogger(__name__)
 
 builder = StateGraph(PricingState)
 
@@ -20,3 +24,27 @@ builder.add_edge("auditor", "apply")
 builder.add_edge("apply", "__end__")
 
 graph = builder.compile()
+
+
+def run_pricing_workflow(state: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Execute the complete pricing workflow with full logging.
+    """
+    logger.info("\n" + "#"*80)
+    logger.info("# 🚀 DYNAMIC PRICING WORKFLOW STARTED")
+    logger.info(f"# Product: {state.get('product_name', 'Unknown')}")
+    logger.info(f"# Cost: ₹{state.get('cost_price', 0):.2f}")
+    logger.info("#"*80 + "\n")
+    
+    result = graph.invoke(state)
+    
+    logger.info("\n" + "#"*80)
+    logger.info("# 📊 FINAL RESULTS")
+    logger.info("#"*80)
+    logger.info(f"Suggested Price: ₹{result.get('suggested_price', 0):.2f}")
+    logger.info(f"Final Price: ₹{result.get('final_price', 0):.2f}")
+    logger.info(f"Status: {result.get('status', 'UNKNOWN')}")
+    logger.info(f"Decision: {result.get('auditor_decision', 'UNKNOWN')}")
+    logger.info("#"*80 + "\n")
+    
+    return result

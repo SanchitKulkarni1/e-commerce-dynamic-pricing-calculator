@@ -1,7 +1,10 @@
 """
 Pricing Agent: Applies pricing logic, considers constraints, suggests optimal price.
 """
+import logging
 from graphs.state import PricingState
+
+logger = logging.getLogger(__name__)
 
 
 def pricing_agent(state: PricingState):
@@ -41,5 +44,19 @@ def pricing_agent(state: PricingState):
     state["suggested_price"] = suggested
     state["pricing_rationale"] = rationale
     state["constraints_applied"] = constraints
+    
+    # Logging
+    logger.info("\n" + "="*80)
+    logger.info("PHASE 2: PRICING AGENT")
+    logger.info("="*80)
+    logger.info(f"Cost Price: ₹{cost:.2f}")
+    logger.info(f"Competitor Prices: {prices}")
+    logger.info(f"Suggested Price: ₹{suggested:.2f}")
+    margin_str = f"Margin: {(suggested/cost - 1)*100:.1f}%" if cost > 0 else "Margin: N/A"
+    logger.info(margin_str)
+    for constraint in constraints:
+        logger.info(f"  • {constraint}")
+    logger.info(f"Rationale: {rationale}")
+    logger.info("="*80 + "\n")
     
     return state

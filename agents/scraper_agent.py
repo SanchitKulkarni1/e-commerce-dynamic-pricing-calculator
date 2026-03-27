@@ -2,9 +2,12 @@
 Scraper Agent: Gathers data, validates it, assigns confidence score.
 Detects anomalies like outliers or missing data.
 """
+import logging
 from statistics import mean, stdev
 from scraper import get_competitor_prices_async
 from graphs.state import PricingState
+
+logger = logging.getLogger(__name__)
 
 
 async def scraper_agent(state: PricingState):
@@ -53,5 +56,18 @@ async def scraper_agent(state: PricingState):
     state["price_confidence"] = max(0.0, confidence)
     state["anomalies_detected"] = anomalies
     state["scraper_remarks"] = f"Collected {len(prices)} prices with {confidence:.1%} confidence"
+    
+    # Logging
+    logger.info("\n" + "="*80)
+    logger.info("PHASE 1: SCRAPER AGENT")
+    logger.info("="*80)
+    logger.info(f"Product: {state.get('product_name', 'Unknown')}")
+    logger.info(f"URLs to scrape: {len(urls)}")
+    logger.info(f"Prices collected: {prices}")
+    logger.info(f"Data confidence: {confidence:.1%}")
+    if anomalies:
+        logger.warning(f"Anomalies detected: {anomalies}")
+    logger.info(f"Status: {state['scraper_remarks']}")
+    logger.info("="*80 + "\n")
     
     return state
